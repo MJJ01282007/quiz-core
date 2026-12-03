@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>quiz-core 最小答题 demo</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1e2230; --line:#2a2f3d;
+    --fg:#e8ecf4; --dim:#8b95a8; --acc:#4c8dff; --ok:#3ecf8e; --bad:#ff5f6d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:26px 22px 40px;
+  }
+  .wrap{max-width:660px;margin:0 auto}
+  header{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+  h1{font-size:19px;margin:0;letter-spacing:.3px}
+  .ver{color:var(--dim);font-size:12px;font-family:ui-monospace,Consolas,monospace}
+  .sub{color:var(--dim);font-size:13px;margin:0 0 18px}
+  .bar{height:4px;background:var(--card2);border-radius:99px;overflow:hidden;margin-bottom:18px}
+  .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 20px 18px}
+  .meta{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:12px}
+  .tag{background:var(--card2);border:1px solid var(--line);color:var(--dim);
+       padding:2px 9px;border-radius:99px}
+  .tag.t{color:var(--acc);border-color:rgba(76,141,255,.4)}
+  .stem{font-size:16.5px;line-height:1.7;margin:0 0 16px}
+  .kw{border-bottom:1.5px solid rgba(76,141,255,.6);color:#cfe0ff;cursor:help}
+  .opt{
+    display:flex;gap:11px;align-items:flex-start;
+    background:var(--card2);border:1px solid var(--line);border-radius:10px;
+    padding:11px 13px;margin-bottom:9px;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .opt:hover{border-color:#3a4256}
+  .opt .k{
+    flex:0 0 22px;height:22px;border-radius:50%;background:#262c3a;color:var(--dim);
+    font:600 12px/22px ui-monospace,Consolas,monospace;text-align:center;
+  }
+  .opt .v{flex:1}
+  .opt.picked{border-color:var(--acc);background:rgba(76,141,255,.10)}
+  .opt.picked .k{background:var(--acc);color:#fff}
+  .opt.correct{border-color:var(--ok);background:rgba(62,207,142,.12)}
+  .opt.correct .k{background:var(--ok);color:#08281a}
+  .opt.wrong{border-color:var(--bad);background:rgba(255,95,109,.12)}
+  .opt.wrong .k{background:var(--bad);color:#2b0709}
+  .opt .oa{display:block;color:var(--dim);font-size:12.5px;margin-top:4px}
+  .row{display:flex;gap:10px;margin-top:16px}
+  button{
+    font:inherit;font-size:14px;padding:9px 18px;border-radius:10px;cursor:pointer;
+    border:1px solid var(--line);background:var(--card2);color:var(--fg);
+  }
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .res{margin-top:16px;border-left:3px solid var(--line);padding:2px 0 2px 13px;font-size:13.5px}
+  .res.ok{border-color:var(--ok)} .res.bad{border-color:var(--bad)}
+  .res b{font-size:14px}
+  .res p{margin:6px 0 0;color:#c3cbda}
+  .res .ans{font-family:ui-monospace,Consolas,monospace;color:var(--ok)}
+  .done{text-align:center;padding:8px 0}
+  .big{font-size:38px;font-weight:700;letter-spacing:-1px}
+  .done .lbl{color:var(--dim);font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:16px 0 4px;text-align:left}
+  .cell{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:12.5px}
+  .cell span{color:var(--dim)}
+  footer{color:#5d6577;font-size:11.5px;text-align:center;margin-top:20px;
+         font-family:ui-monospace,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>quiz-core 最小答题 demo</h1>
+    <span class="ver" id="ver"></span>
+  </header>
+  <p class="sub">整页只依赖 <code>dist/quiz-core.js</code>：校验、判分、解析拆分、关键词、统计全部来自内核。</p>
+  <div class="bar"><i id="bar"></i></div>
+  <div id="app"></div>
+  <footer>QuizCore · zero dependency · UMD</footer>
+</div>
+
+<script src="../dist/quiz-core.js"></script>
+<script src="bank.js"></script>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var bar = document.getElementById('bar');
+  document.getElementById('ver').textContent = 'v' + QuizCore.version;
+
+  // 第一步就交给内核校验：坏题库在 demo 里也直接被拦住。
+  var check = QuizCore.validateBank(window.DEMO_BANK);
+  if (!check.ok) {
+    app.innerHTML = '<div class="card">题库校验失败：' +
+      QuizCore.escapeHtml(check.errors.map(function (e) { return '第' + (e.index + 1) + '条 ' + e.code; }).join('；')) +
+      '</div>';
+    return;
+  }
+  var bank = check.questions;
+
+  var state = { i: 0, picked: [], graded: false, records: [] };
+
+  function el(html) {
+    var d = document.createElement('div');
+    d.innerHTML = html;
+    return d.firstElementChild;
+  }
+
+  function render() {
+    if (state.i >= bank.length) return renderDone();
+    var q = bank[state.i];
+    bar.style.width = (state.i / bank.length * 100) + '%';
+
+    var picked = state.picked;
+    var graded = state.graded;
+
+    var card = el('<div class="card"></div>');
+    card.appendChild(el(
+      '<div class="meta">' +
+        '<span class="tag t">' + typeName(q.type) + '</span>' +
+        '<span class="tag">' + QuizCore.escapeHtml(q.category) + '</span>' +
+        '<span class="tag">' + (state.i + 1) + ' / ' + bank.length + '</span>' +
+      '</div>'
+    ));
+
+    // 关键词高亮：keywords() 抽词 -> renderKeywordHtml() 上色
+    var terms = QuizCore.keywords(q).map(function (t) { return { term: t }; });
+    card.appendChild(el('<p class="stem">' + QuizCore.renderKeywordHtml(q.stem, terms) + '</p>'));
+
+    q.options.forEach(function (o) {
+      var cls = 'opt';
+      if (!graded && picked.indexOf(o.key) !== -1) cls += ' picked';
+      if (graded) {
+        if (q.answer.indexOf(o.key) !== -1) cls += ' correct';
+        else if (picked.indexOf(o.key) !== -1) cls += ' wrong';
+      }
+      var node = el('<div class="' + cls + '" data-key="' + o.key + '">' +
+        '<span class="k">' + o.key + '</span>' +
+        '<span class="v">' + QuizCore.escapeHtml(o.text) + '</span></div>');
+      if (graded) {
+        var sp = QuizCore.splitAnalysis(q);
+        var hit = null;
+        sp.perOption.forEach(function (p) { if (p.key === o.key && p.analysis) hit = p.analysis; });
+        if (hit) node.querySelector('.v').appendChild(el('<span class="oa">' + QuizCore.escapeHtml(hit) + '</span>'));
+      }
+      node.addEventListener('click', function () { pick(o.key); });
+      card.appendChild(node);
+    });
+
+    if (graded) {
+      var res = state.lastResult;
+      var box = el('<div class="res ' + (res.correct ? 'ok' : 'bad') + '"></div>');
+      box.appendChild(el('<div><b>' + (res.correct ? '✓ 回答正确' : '✗ 回答错误') +
+        '</b>　正确答案 <span class="ans">' + res.answer.join('') + '</span>' +
+        '　你的选择 <span class="ans">' + (res.picked.join('') || '—') + '</span></div>'));
+      var sp = QuizCore.splitAnalysis(q);
+      if (sp.whole) box.appendChild(el('<p>' + QuizCore.escapeHtml(sp.whole) + '</p>'));
+      card.appendChild(box);
+    }
+
+    var row = el('<div class="row"></div>');
+    var btn = el('<button class="primary">' + (graded ? (state.i === bank.length - 1 ? '查看统计' : '下一题') : '提交答案') + '</button>');
+    btn.disabled = !graded && picked.length === 0;
+    btn.addEventListener('click', graded ? next : submit);
+    row.appendChild(btn);
+    if (!graded) {
+      var reset = el('<button>重选</button>');
+      reset.addEventListener('click', function () { state.picked = []; render(); });
+      row.appendChild(reset);
+    }
+    card.appendChild(row);
+
+    app.innerHTML = '';
+    app.appendChild(card);
+  }
+
+  function typeName(t) {
+    return t === 'multiple' ? '多选题' : t === 'judge' ? '判断题' : '单选题';
+  }
+
+  function pick(key) {
+    if (state.graded) return;
+    var q = bank[state.i];
+    var multi = q.type === 'multiple';
+    var idx = state.picked.indexOf(key);
+    if (multi) {
+      if (idx === -1) state.picked.push(key); else state.picked.splice(idx, 1);
+      state.picked.sort();
+    } else {
+      state.picked = [key];
+    }
+    render();
+  }
+
+  function submit() {
+    if (!state.picked.length) return;
+    var q = bank[state.i];
+    var r = QuizCore.grade(q, state.picked);   // ← 判分只有这一行
+    state.lastResult = r;
+    state.graded = true;
+    state.records.push({ question: q, picked: state.picked.slice() });
+    render();
+  }
+
+  function next() {
+    state.i++;
+    state.picked = [];
+    state.graded = false;
+    render();
+  }
+
+  function renderDone() {
+    bar.style.width = '100%';
+    var s = QuizCore.stats(state.records);     // ← 统计也只有这一行
+    var card = el('<div class="card done"></div>');
+    card.appendChild(el('<div class="lbl">答对</div>'));
+    card.appendChild(el('<div class="big">' + s.correct + ' / ' + s.total + '</div>'));
+    card.appendChild(el('<div class="lbl">正确率 ' + (s.accuracy * 100).toFixed(0) + '%</div>'));
+
+    var grid = el('<div class="grid"></div>');
+    s.byCategory.forEach(function (c) {
+      grid.appendChild(el('<div class="cell">' + QuizCore.escapeHtml(c.category) +
+        '<br><span>' + c.correct + '/' + c.total + '　' + (c.accuracy * 100).toFixed(0) + '%</span></div>'));
+    });
+    card.appendChild(grid);
+
+    if (s.wrongList.length) {
+      card.appendChild(el('<div class="lbl" style="margin-top:10px">错题：' +
+        s.wrongList.map(function (w) { return QuizCore.escapeHtml(w.category); }).join('、') + '</div>'));
+    }
+
+    var row = el('<div class="row" style="justify-content:center"></div>');
+    var again = el('<button class="primary">再来一遍</button>');
+    again.addEventListener('click', function () {
+      state = { i: 0, picked: [], graded: false, records: [] };
+      render();
+    });
+    row.appendChild(again);
+    card.appendChild(row);
+
+    app.innerHTML = '';
+    app.appendChild(card);
+  }
+
+  render();
+
+  // 截图/演示用：index.html#graded 会自动作答第 1 题并展开解析
+  if (location.hash === '#graded') {
+    pick('B');
+    submit();
+  }
+})();
+</script>
+</body>
+</html>

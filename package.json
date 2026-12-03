@@ -1,0 +1,58 @@
+{
+  "name": "quiz-core",
+  "version": "1.0.0",
+  "description": "零依赖题库引擎内核：题库校验、单选/多选/判断判分、解析按选项拆分、关键词抽取、答题统计。浏览器与 Node 通用。",
+  "keywords": [
+    "quiz",
+    "exam",
+    "question-bank",
+    "grading",
+    "education",
+    "umd",
+    "zero-dependency",
+    "题库",
+    "刷题"
+  ],
+  "license": "MIT",
+  "author": "MJJ01282007",
+  "homepage": "https://github.com/MJJ01282007/quiz-core",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MJJ01282007/quiz-core.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MJJ01282007/quiz-core/issues"
+  },
+  "main": "./dist/quiz-core.js",
+  "module": "./dist/quiz-core.mjs",
+  "browser": "./dist/quiz-core.js",
+  "exports": {
+    ".": {
+      "import": "./dist/quiz-core.mjs",
+      "require": "./dist/quiz-core.js",
+      "default": "./dist/quiz-core.js"
+    },
+    "./dist/quiz-core.js": "./dist/quiz-core.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "quiz-core": "./bin/quiz-core.js"
+  },
+  "files": [
+    "dist/",
+    "src/",
+    "bin/",
+    "tools/",
+    "examples/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tools/build.js && node --test \"tests/*.test.js\"",
+    "prepublishOnly": "node tools/build.js && node --test \"tests/*.test.js\""
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
